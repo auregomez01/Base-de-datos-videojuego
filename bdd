@@ -1,0 +1,80 @@
+CREATE DATABASE IF NOT EXISTS juego_conejo;
+USE juego_conejo;
+
+-- TABLA JUGADORES
+CREATE TABLE IF NOT EXISTS jugadores (
+    id_jugador INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre_usuario VARCHAR(50) NOT NULL UNIQUE,
+    fecha_registro DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- TABLA NIVELES
+CREATE TABLE IF NOT EXISTS niveles (
+    id_nivel TINYINT UNSIGNED PRIMARY KEY,
+    nombre_nivel VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+-- INSERT CON EL NOMBRE DE LOS NIVELES
+INSERT IGNORE INTO niveles (id_nivel, nombre_nivel)
+VALUES
+(1, 'Bosque'),
+(2, 'Hielo'),
+(3, 'Bosque oscuro');
+
+-- TABLA PARTIDAS
+CREATE TABLE IF NOT EXISTS partidas (
+    id_partida INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id_jugador INT UNSIGNED NOT NULL,
+    fecha_inicio DATETIME DEFAULT CURRENT_TIMESTAMP,
+    fecha_fin DATETIME NULL,
+    completada TINYINT(1) DEFAULT 0,
+    CONSTRAINT fk_partidas_jugador
+        FOREIGN KEY (id_jugador) REFERENCES jugadores(id_jugador)
+) ENGINE=InnoDB;
+
+-- TABLA PROGRESO_NIVEL
+CREATE TABLE IF NOT EXISTS progreso_nivel (
+    id_progreso INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id_partida INT UNSIGNED NOT NULL,
+    id_nivel TINYINT UNSIGNED NOT NULL,
+    tiempo_ms INT UNSIGNED NULL,
+    completado TINYINT(1) DEFAULT 0,
+    fecha_completado DATETIME NULL,
+    zanahorias_recolectadas TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    corazones_recolectados TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    veces_atrapado INT UNSIGNED NOT NULL DEFAULT 0,
+    CONSTRAINT fk_progreso_partida
+        FOREIGN KEY (id_partida) REFERENCES partidas(id_partida),
+    CONSTRAINT fk_progreso_nivel
+        FOREIGN KEY (id_nivel) REFERENCES niveles(id_nivel),
+    UNIQUE KEY uq_partida_nivel (id_partida, id_nivel)
+) ENGINE=InnoDB;
+
+-- TABLA PUNTAJES_PARTIDA (sumatoria de 3 componentes)
+CREATE TABLE IF NOT EXISTS puntajes_partida (
+    id_puntaje INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id_partida INT UNSIGNED NOT NULL UNIQUE,
+    puntos_zanahorias INT UNSIGNED NOT NULL DEFAULT 0,
+    puntos_corazones INT UNSIGNED NOT NULL DEFAULT 0,
+    puntos_extra INT UNSIGNED NOT NULL DEFAULT 0,
+    puntos_total INT UNSIGNED NOT NULL DEFAULT 0,
+    tiempo_total_ms INT UNSIGNED NOT NULL DEFAULT 0,
+    corazones_totales TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    fecha_calculo DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_puntajes_partida
+        FOREIGN KEY (id_partida) REFERENCES partidas(id_partida)
+        ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- VISTA PARA EL RANKING FINAL
+CREATE OR REPLACE VIEW vista_ranking_final AS
+SELECT
+    j.nombre_usuario,
+    pp.puntos_total,
+    pp.tiempo_total_ms AS tiempo_ms,
+    pp.corazones_totales AS corazones_agarrados
+FROM puntajes_partida pp
+INNER JOIN partidas pa ON pa.id_partida = pp.id_partida
+INNER JOIN jugadores j ON j.id_jugador = pa.id_jugador
+WHERE pa.completada = 1
+ORDER BY pp.puntos_total DESC, pp.tiempo_total_ms ASC;
